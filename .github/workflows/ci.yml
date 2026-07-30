@@ -1,0 +1,44 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build Dhall lab
+        run: docker build --tag tracestate-eviction-lab:test .
+      - name: Run Dhall model and service tests
+        run: docker run --rm tracestate-eviction-lab:test make check
+      - name: Check browser JavaScript
+        run: node --check public/app.js
+
+  container:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build image
+        run: docker build --tag tracestate-eviction-lab:smoke .
+      - name: Smoke test live service
+        run: |
+          docker run --detach --name tracestate-eviction-lab \
+            --publish 3000:3000 tracestate-eviction-lab:smoke
+          for attempt in 1 2 3 4 5 6 7 8 9 10; do
+            if curl --fail --silent http://127.0.0.1:3000/healthz; then
+              curl --fail --silent http://127.0.0.1:3000/api/simulate \
+                | python3 -c 'import json,sys; d=json.load(sys.stdin); assert not d["summary"]["hintSurvives"]; assert d["summary"]["downstreamKeptTraces"] == 50; assert d["summary"]["lostCriticalTraces"] == 950'
+              curl --fail --silent 'http://127.0.0.1:3000/api/telemetry?startingMembers=28&hintPosition=28' \
+                | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["diagnostic"]["downstreamKept"] == 1000; assert not d["diagnostic"]["samplingHintEvicted"]; assert d["diagnostic"]["correlatedLogs"] == 0'
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs tracestate-eviction-lab
+          exit 1

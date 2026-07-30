@@ -1,0 +1,4 @@
+model/*.dhall linguist-detectable=true
+public/* linguist-vendored
+service/* linguist-vendored
+tests/* linguist-vendored

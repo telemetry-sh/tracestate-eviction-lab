@@ -1,0 +1,8 @@
+services:
+  lab:
+    platform: linux/amd64
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      PORT: "3000"

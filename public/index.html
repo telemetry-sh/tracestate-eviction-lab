@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta
+      name="description"
+      content="An interactive telemetry lab about W3C tracestate eviction."
+    >
+    <title>Tracestate Eviction Lab · telemetry.sh</title>
+    <link rel="stylesheet" href="styles.css">
+  </head>
+  <body>
+    <header class="nav">
+      <a class="brand" href="https://telemetry.sh">
+        <span class="brand-box">t</span>
+        <span>telemetry.sh</span>
+      </a>
+      <div class="nav-center">TRACE CONTEXT FIELD GUIDE · 120</div>
+      <a class="source-link" href="https://github.com/telemetry-sh/tracestate-eviction-lab">VIEW SOURCE ↗</a>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="hero-copy">
+          <div class="rubric">W3C TRACESTATE · 32 MEMBER LIMIT</div>
+          <h1>The keep hint<br>fell off the edge.</h1>
+          <p>
+            Every proxy prepends one valid member. When the list reaches its
+            limit, entries leave from the right—the exact place this upstream
+            sampling decision was waiting.
+          </p>
+        </div>
+        <div class="hero-result">
+          <div class="decision upstream-decision">
+            <span>UPSTREAM INTENT</span>
+            <strong id="upstreamHero">1,000</strong>
+            <small>critical traces marked keep</small>
+          </div>
+          <div class="decision-arrow">
+            <span id="heroHopCount">4 proxies</span>
+            <i>→</i>
+            <b id="heroEviction">1 member evicted</b>
+          </div>
+          <div class="decision downstream-decision">
+            <span>DOWNSTREAM RESULT</span>
+            <strong id="downstreamHero">50</strong>
+            <small>critical traces retained</small>
+          </div>
+        </div>
+      </section>
+
+      <section class="workspace">
+        <aside class="controls">
+          <div class="aside-title">
+            <span>01</span>
+            <strong>Shape the boundary</strong>
+          </div>
+
+          <label for="startingMembers">
+            <span>Initial members</span>
+            <output id="startingMembersValue">29</output>
+          </label>
+          <input id="startingMembers" type="range" min="20" max="32" step="1" value="29">
+
+          <label for="addedHops">
+            <span>Proxies that prepend</span>
+            <output id="addedHopsValue">4</output>
+          </label>
+          <input id="addedHops" type="range" min="0" max="12" step="1" value="4">
+
+          <label for="hintPosition">
+            <span>Keep-hint position</span>
+            <output id="hintPositionValue">29</output>
+          </label>
+          <input id="hintPosition" type="range" min="1" max="29" step="1" value="29">
+          <p class="field-note">Positions count from the left. New members are prepended at position 1.</p>
+
+          <label for="criticalTraces">
+            <span>Critical traces</span>
+            <output id="criticalTracesValue">1,000</output>
+          </label>
+          <input id="criticalTraces" type="range" min="100" max="5000" step="100" value="1000">
+
+          <label for="fallbackPercent">
+            <span>Fallback sample rate</span>
+            <output id="fallbackPercentValue">5%</output>
+          </label>
+          <input id="fallbackPercent" type="range" min="1" max="25" step="1" value="5">
+
+          <button id="resetButton" type="button">RESET FIELD TEST</button>
+          <div class="typed-model">
+            <span>TYPE-CHECKED BY</span>
+            <strong>DHALL</strong>
+          </div>
+        </aside>
+
+        <div class="member-lab">
+          <div class="section-heading">
+            <div>
+              <span class="section-number">02 / HEADER X-RAY</span>
+              <h2>Thirty-two seats. No overflow aisle.</h2>
+            </div>
+            <div class="status-stamp" id="statusStamp">
+              <span id="statusText">HINT EVICTED</span>
+              <small id="positionText">position 33 / capacity 32</small>
+            </div>
+          </div>
+
+          <article class="member-card">
+            <div class="member-card-title">
+              <span>BEFORE PROPAGATION</span>
+              <strong><span id="initialCount">29</span> members</strong>
+            </div>
+            <div class="member-grid" id="initialMembers" aria-label="Initial tracestate members"></div>
+            <div class="member-legend">
+              <span><i class="vendor-key"></i>vendor state</span>
+              <span><i class="hint-key"></i>sampling keep hint</span>
+              <span><i class="empty-key"></i>available slot</span>
+            </div>
+          </article>
+
+          <div class="prepend-band">
+            <span>PREPEND</span>
+            <div id="prependMembers"></div>
+            <b>→</b>
+            <small id="prependSummary">4 new members enter from the left</small>
+          </div>
+
+          <article class="member-card final-card">
+            <div class="member-card-title">
+              <span>AFTER PROPAGATION + TRUNCATION</span>
+              <strong><span id="finalCount">32</span> members</strong>
+            </div>
+            <div class="member-grid" id="finalMembers" aria-label="Final tracestate members"></div>
+            <div class="eviction-note">
+              <span>EVICTED FROM THE RIGHT</span>
+              <strong id="evictedKeys">vendor=keep</strong>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section class="journey-section">
+        <div class="section-heading journey-heading">
+          <div>
+            <span class="section-number">03 / PROPAGATION JOURNEY</span>
+            <h2>Locate the hop where intent disappears.</h2>
+          </div>
+          <p>
+            telemetry.sh can compare the incoming and outgoing context at every
+            boundary instead of debugging only the final, already-truncated header.
+          </p>
+        </div>
+        <div class="journey" id="journey"></div>
+      </section>
+
+      <section class="query-section">
+        <div class="query-intro">
+          <span class="section-number">04 / THE DISAGREEMENT</span>
+          <h2>Both queries are correct.<br>The propagation path is not.</h2>
+        </div>
+        <div class="query-cards">
+          <article>
+            <span>UPSTREAM</span>
+            <code>tracestate contains "vendor=keep"</code>
+            <strong id="upstreamCount">1,000</strong>
+            <div class="query-meter"><i id="upstreamMeter"></i></div>
+            <small>100% explicit keep intent</small>
+          </article>
+          <article class="downstream-query">
+            <span>DOWNSTREAM</span>
+            <code>collector decision = sampled</code>
+            <strong id="downstreamCount">50</strong>
+            <div class="query-meter"><i id="downstreamMeter"></i></div>
+            <small id="fallbackLabel">5% fallback after hint eviction</small>
+          </article>
+          <article class="loss-query">
+            <span>UNEXPLAINED WITHOUT CORRELATION</span>
+            <code>sampling intent lost at boundary</code>
+            <strong id="lostCount">950</strong>
+            <div class="query-meter"><i id="lostMeter"></i></div>
+            <small id="lossLabel">95% of critical traces absent</small>
+          </article>
+        </div>
+      </section>
+
+      <section class="evidence-section">
+        <div class="evidence-copy">
+          <span class="section-number">05 / CORRELATED EVIDENCE</span>
+          <h2>A missing trace still leaves clues.</h2>
+          <p>
+            Boundary spans show the header mutation. A trace-linked warning
+            names the evicted member. Collector metrics reconcile intended,
+            retained, and lost populations.
+          </p>
+          <ul>
+            <li><span id="spanEvidence">5</span> representative boundary spans</li>
+            <li><span id="logEvidence">2</span> correlated diagnostic logs</li>
+            <li><span id="evictionEvidence">1</span> whole member evicted</li>
+          </ul>
+        </div>
+        <div class="payload-card">
+          <div class="tabs" role="tablist" aria-label="Telemetry signals">
+            <button class="tab active" data-tab="trace" role="tab" aria-selected="true">TRACES</button>
+            <button class="tab" data-tab="metric" role="tab" aria-selected="false">METRICS</button>
+            <button class="tab" data-tab="log" role="tab" aria-selected="false">LOGS</button>
+          </div>
+          <pre id="payloadView" tabindex="0" aria-live="polite"></pre>
+        </div>
+      </section>
+
+      <section class="closing">
+        <span>THE PRACTICAL LESSON</span>
+        <h2>Propagation is part of your telemetry system. Observe it like one.</h2>
+        <a href="https://telemetry.sh">FOLLOW THE EVIDENCE WITH TELEMETRY.SH ↗</a>
+      </section>
+    </main>
+
+    <footer>
+      <span>TRACESTATE EVICTION LAB</span>
+      <span>DHALL + PYTHON · ZERO FRONTEND DEPENDENCIES</span>
+    </footer>
+
+    <script src="app.js"></script>
+  </body>
+</html>
